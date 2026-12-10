@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    ports:
+      - "20520:20520"
+    volumes:
+      - index:/index
+volumes:
+  index:
