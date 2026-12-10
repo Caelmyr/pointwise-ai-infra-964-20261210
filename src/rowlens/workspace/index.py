@@ -2,9 +2,9 @@
 from pathlib import Path
 
 from .disk import content_file, document, exclusive, put_object, read_bytes, read_object, replace_file, verified_file
-from ..probes import Bench, coverage, fold_runs, ingest, reopen, rig_intervals, sample_estimate, seal
+from ..probes import Bench, coverage, diagnose_companions, fold_runs, ingest, reopen, rig_intervals, sample_estimate, seal
 from ..search import Search, batch_retrieve, bind, compare_indexes, current, decode_pointers, describe_switch, explain, occupancy, promote, protected_blobs, request_set, retrieve, wire_pointers
-from ..segments import Plan, build, outline, preview_from_bytes, read_native_block, verify
+from ..segments import Plan, build, build_handoff_plan, decode_handoff, outline, preview_from_bytes, read_native_block, verify
 from ..telemetry import compare_reports, dashboard, histogram_reconciles, inspect_tolerance, query_projection, triage_page
 from ..vectors import ShapeError, SourceSet, compare_source_sets, digest, inspect_source, json_bytes, key
 
@@ -114,6 +114,20 @@ class Desk:
         older = self.dashboard(first)
         newer = self.dashboard(second)
         return compare_reports(older["summary"], newer["summary"])
+
+    def diagnose(self, name, threshold=2, min_groups=3):
+        bench, rows, proof = self.evidence(name)
+        report = diagnose_companions(bench, rows, threshold, min_groups)
+        report["proof"] = proof
+        return report
+
+    def handoff(self, raw, name, sequence, layout="native"):
+        manifest = decode_handoff(raw)
+        source = self.source(manifest["source"])
+        plan, accounting = build_handoff_plan(source, manifest, name, sequence, layout)
+        self.schedule(plan.json())
+        receipt = self.publish(name)
+        return {"handoff": accounting, **receipt}
 
     def trace(self, name, **filters):
         bench, rows, proof = self.evidence(name)
